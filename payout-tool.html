@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batchpay: pay everyone in USDC from one CSV</title>
+<style>
+:root{--bg:#f3f5fa;--panel:#fff;--ink:#0e1530;--mute:#5d6785;--line:#dfe4f0;--acc:#2f5bff;--accink:#fff;--ok:#0c8f69;--bad:#c9302c;--warn:#a86400;--soft:#eef2ff;--h1:#0e1530;--h2:#1d34a6;color-scheme:light}
+:root[data-theme=dark]{--bg:#0a0f20;--panel:#121a33;--ink:#e9edfb;--mute:#8f9bc0;--line:#232d52;--acc:#6f8bff;--accink:#0a0f20;--ok:#3fd3a5;--bad:#ff8c86;--warn:#f0b24d;--soft:#18244a;--h1:#0c1230;--h2:#1b2f93;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+header.hero{background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.08) 1px,transparent 0) 0 0/22px 22px,linear-gradient(120deg,var(--h1),var(--h2));color:#fff;padding:18px 20px 34px}
+.wrap{max-width:1080px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:34px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.01em}
+.mark{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#fff 50%,#8fa6ff 50%)}
+.ghost{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.08;margin:0 0 12px;letter-spacing:-.03em;font-weight:800;max-width:15ch}
+.lead{max-width:56ch;color:#cfd8ff;margin:0 0 26px;font-size:16px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:0}
+.steps li{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;border-radius:99px;background:rgba(255,255,255,.1);font-size:13px;color:#cfd8ff}
+.steps li i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700;background:rgba(255,255,255,.18)}
+.steps li.done i{background:#3fd3a5;color:#06281e}
+.steps li.cur{background:#fff;color:#0e1530;font-weight:600}.steps li.cur i{background:#2f5bff;color:#fff}
+.layout{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start;margin-top:-18px;padding:0 20px 60px}
+@media(max-width:860px){.layout{grid-template-columns:1fr}aside{position:static!important}}
+section.p{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 8px 24px -16px rgba(14,21,48,.35)}
+h2{font-size:17px;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+h2 b{width:26px;height:26px;border-radius:8px;background:var(--soft);color:var(--acc);display:grid;place-items:center;font-size:13px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+input[type=text],select,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+textarea{min-height:150px;font-size:13px;resize:vertical}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.row{grid-template-columns:1fr}}
+.hint{color:var(--mute);font-size:13px;margin-top:5px}
+button{font:inherit;font-weight:600;border-radius:9px;padding:10px 16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button.lnk{border:0;background:none;color:var(--acc);padding:4px 0}
+button:disabled{opacity:.45;cursor:not-allowed}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--mute);margin-bottom:12px;transition:.15s}
+.drop.on{border-color:var(--acc);background:var(--soft);color:var(--ink)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{color:var(--mute);font-weight:600;text-align:left}th,td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.a{font-family:ui-monospace,Menlo,Consolas,monospace}
+tr.bad td{background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.t-ok,.t-sent{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.t-bad,.t-failed{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.t-warn,.t-sending,.t-pending{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.msg{padding:10px 12px;border-radius:9px;font-size:14px;margin-bottom:12px;background:var(--soft)}
+.msg.w{background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.strip{display:flex;gap:3px;margin:6px 0 10px}.strip span{flex:1;height:14px;min-width:3px;border-radius:3px;background:var(--line);transition:background .25s}
+.strip .sent{background:var(--ok)}.strip .failed{background:var(--bad)}.strip .sending{background:var(--acc);animation:p 1s infinite}
+@keyframes p{50%{opacity:.4}}@media(prefers-reduced-motion:reduce){.strip .sending{animation:none}}
+.big{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+aside{position:sticky;top:16px}
+.sum dl{margin:0}.sum .l{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sum dt{color:var(--mute)}.sum dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.sum .tot{border:0;padding-top:12px}.sum .tot dd{font-size:18px}
+.trust{font-size:12.5px;color:var(--mute);margin-top:12px}
+.banner{background:color-mix(in srgb,var(--warn) 14%,transparent);border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
+.h{display:none!important}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:24px;max-width:440px;width:92%}
+dialog::backdrop{background:rgba(6,10,25,.6)}
+dialog h3{margin:0 0 8px;font-size:20px}
+@media print{header,aside,.noprint,dialog{display:none!important}.layout{display:block;margin:0}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <div class="top"><div class="brand"><span class="mark"></span>Batchpay</div><button class="ghost" id="theme" aria-label="Toggle dark mode">Dark / light</button></div>
+  <h1>Pay everyone in one batch.</h1>
+  <p class="lead">Upload a CSV, check every wallet, send USDC to the whole list, and keep a receipt your accountant can use.</p>
+  <ol class="steps" id="steps"><li><i>1</i>Details</li><li><i>2</i>Recipients</li><li><i>3</i>Review</li><li><i>4</i>Send</li></ol>
+</div></header>
+
+<div class="wrap layout">
+<main>
+  <div class="banner" id="demo"><b>Demo mode.</b> Payments are simulated and nothing is sent on-chain. Sample addresses are for testing only.</div>
+
+  <section class="p"><h2><b>1</b>Batch details</h2>
+    <div class="row">
+      <div><label for="bname">Batch name and purpose</label><input type="text" id="bname" placeholder="December contributor payroll" autocomplete="off"><div class="hint">Required. Printed on every receipt line.</div></div>
+      <div><label for="mode">Payout mode</label><select id="mode"><option value="standard">Standard Multi-Send</option><option value="discreet">Discreet routing (spread timing)</option></select><div class="hint" id="mh">All recipients are paid in one pass.</div></div>
+    </div>
+  </section>
+
+  <section class="p"><h2><b>2</b>Recipients</h2>
+    <div class="drop" id="drop">Drop a CSV here, or <button class="lnk" id="pick">choose a file</button><input type="file" id="file" accept=".csv,text/csv" class="h"></div>
+    <label for="csv">Or paste rows: wallet, amount in USDC, memo</label>
+    <textarea id="csv" class="mono" spellcheck="false" placeholder="wallet,amount,memo"></textarea>
+    <div class="acts"><button class="pri" id="check">Check recipients</button><button class="lnk" id="sample">Load sample data</button><button class="lnk" id="tpl">Download template</button></div>
+  </section>
+
+  <section class="p h" id="review"><h2><b>3</b>Review</h2>
+    <div id="issues"></div>
+    <div class="scroll"><table id="rows"><thead><tr><th>#</th><th>Wallet</th><th>Amount</th><th>Memo</th><th>Check</th></tr></thead><tbody></tbody></table></div>
+    <div class="acts"><button id="rmbad" class="h">Remove invalid rows</button></div>
+  </section>
+
+  <section class="p h" id="status"><h2><b>4</b>Send and track</h2>
+    <div class="big" id="pct">0%</div><div class="hint" id="ptxt"></div>
+    <div class="strip" id="strip"></div>
+    <div class="scroll"><table id="srows"><thead><tr><th>#</th><th>Wallet</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody></tbody></table></div>
+    <div class="acts noprint"><button id="retry" disabled>Retry failed only</button><button class="pri" id="dl" disabled>Download receipt CSV</button><button id="pr" disabled>Print receipt</button></div>
+  </section>
+
+  <section class="p h" id="histSec"><h2>Past batches on this device</h2>
+    <div class="scroll"><table id="hist"><thead><tr><th>Date</th><th>Batch</th><th>Paid</th><th>Total</th><th>Fees</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<aside><section class="p sum">
+  <div class="hint">Batch total</div><div class="big" id="aTot">0.00</div><div class="hint">USDC cost including fee</div>
+  <dl style="margin-top:10px">
+    <div class="l"><dt>Batch</dt><dd id="aName">Not named</dd></div>
+    <div class="l"><dt>Recipients</dt><dd id="aCnt">0</dd></div>
+    <div class="l"><dt>To recipients</dt><dd id="aAmt">0.00</dd></div>
+    <div class="l"><dt>Fee (0.5%)</dt><dd id="aFee">0.00</dd></div>
+    <div class="l tot"><dt>Mode</dt><dd id="aMode">Standard</dd></div>
+  </dl>
+  <div class="acts"><button class="pri" id="send" style="width:100%" disabled>Review and send</button></div>
+  <p class="trust">Funds are never pooled. Routing reduces simple linkage between wallets; it does not erase public blockchain history.</p>
+</section></aside>
+</div>
+
+<dialog id="dlg"><h3>Send this batch?</h3>
+  <p id="dtxt"></p>
+  <label style="font-weight:400;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="ck" style="margin-top:4px"> I checked the wallets and amounts. Blockchain payments cannot be reversed.</label>
+  <div class="acts" style="justify-content:flex-end"><button id="no">Go back</button><button class="pri" id="yes" disabled>Send payments</button></div>
+</dialog>
+
+<script>
+const LIVE=false, FEE=0.005, INTEGRATION_ID="REPLACE_WITH_REGISTERED_ID";
+const B58=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, $=id=>document.getElementById(id);
+let rows=[],batch=null,checked=false;
+
+/* Integration point: replace with the MultiHopper API/SDK call.
+   Return {ok:true,ref:"<tx signature>"} or {ok:false,error:"..."}.
+   idempotencyKey is stable per recipient per batch, so retries cannot double-pay. */
+async function sendPayout({wallet,amount,memo,idempotencyKey,mode,batchName}){
+  if(!LIVE){await new Promise(r=>setTimeout(r,250+Math.random()*350));
+    return Math.random()<.12?{ok:false,error:"simulated network error"}:{ok:true,ref:"SIM-"+idempotencyKey.slice(-10)}}
+  throw new Error("Live integration not implemented yet");
+}
+
+const fmt=n=>n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:6});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const short=a=>a.length>14?a.slice(0,6)+"..."+a.slice(-6):a;
+const SAMPLE="wallet,amount,memo\nEPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v,250.00,SAMPLE Design work\nEs9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB,120.50,SAMPLE Community moderation\nSo11111111111111111111111111111111111111112,900,SAMPLE Dev bounty\n7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs,75,SAMPLE Translation\nnot-a-wallet,40,SAMPLE Typo example";
+
+function parse(t){const o=[];for(const ln of t.split(/\r?\n/)){if(!ln.trim())continue;const c=[];let cur="",q=false;
+  for(const ch of ln){if(ch=='"')q=!q;else if(ch==","&&!q){c.push(cur.trim());cur=""}else cur+=ch}c.push(cur.trim());o.push(c)}
+  if(o.length&&/wallet|address/i.test(o[0][0]))o.shift();return o}
+
+function validate(){
+  checked=true;const seen=new Map();rows=[];
+  parse($("csv").value).forEach((c,i)=>{const [w="",a="",m=""]=c,p=[],raw=a.replace(/[$,\s]/g,""),amt=Number(raw);
+    if(!B58.test(w))p.push("Not a valid Solana address");
+    if(!(amt>0))p.push("Amount must be above 0");else if(!/^\d+(\.\d{1,6})?$/.test(raw))p.push("Max 6 decimals");
+    if(w&&seen.has(w))p.push("Duplicate of row "+seen.get(w));else if(w)seen.set(w,i+1);
+    rows.push({n:i+1,wallet:w,amount:amt>0?amt:0,memo:m,p,warn:""})});
+  const tot=rows.filter(r=>!r.p.length).reduce((s,r)=>s+r.amount,0);
+  rows.forEach(r=>{if(!r.p.length&&rows.length>2&&r.amount>tot*.5)r.warn="Over half of the batch. Check for a typo."});
+  render()}
+
+const good=()=>rows.filter(r=>!r.p.length);
+function render(){
+  const g=good(),amt=g.reduce((s,r)=>s+r.amount,0),bad=rows.length-g.length,warns=g.filter(r=>r.warn).length;
+  $("review").classList.remove("h");
+  $("issues").innerHTML=!rows.length?'<div class="msg w">No rows found. Paste rows or upload a CSV.</div>'
+    :bad?`<div class="msg w">${bad} row${bad>1?"s":""} need fixing. Edit the box above and check again, or remove them. Only valid rows are sent.</div>`
+    :`<div class="msg">All ${g.length} rows look valid.${warns?" "+warns+" payment needs a second look.":""}</div>`;
+  $("rows").querySelector("tbody").innerHTML=rows.map(r=>{const st=r.p.length?`<span class="tag t-bad">${esc(r.p.join("; "))}</span>`:r.warn?`<span class="tag t-warn">${r.warn}</span>`:'<span class="tag t-ok">OK</span>';
+    return `<tr class="${r.p.length?"bad":""}"><td>${r.n}</td><td class="a" title="${esc(r.wallet)}">${esc(short(r.wallet)||"-")}</td><td>${r.amount?fmt(r.amount):"-"}</td><td>${esc(r.memo)}</td><td>${st}</td></tr>`}).join("");
+  $("rmbad").classList.toggle("h",!bad);summary();}
+
+function summary(){
+  const g=good(),amt=g.reduce((s,r)=>s+r.amount,0),name=$("bname").value.trim();
+  $("aTot").textContent=fmt(amt*(1+FEE));$("aAmt").textContent=fmt(amt);$("aFee").textContent=fmt(amt*FEE);
+  $("aCnt").textContent=g.length;$("aName").textContent=name||"Not named";$("aMode").textContent=$("mode").value=="discreet"?"Discreet":"Standard";
+  $("send").disabled=!(g.length&&name)||(batch&&!batch.done);
+  const cur=batch?4:g.length?3:name?2:1;
+  [...$("steps").children].forEach((li,i)=>{li.className=i+1<cur?"done":i+1==cur?"cur":"";li.firstChild.textContent=i+1<cur?"✓":i+1});
+}
+
+function paint(){
+  $("status").classList.remove("h");const it=batch.items,n=it.length,sent=it.filter(i=>i.status=="sent").length,fail=it.filter(i=>i.status=="failed").length;
+  $("pct").textContent=Math.round((sent+fail)/n*100)+"%";
+  $("ptxt").textContent=`${sent} of ${n} paid${fail?`, ${fail} failed`:""}`;
+  $("strip").innerHTML=it.map(i=>`<span class="${i.status}" title="Row ${i.n}"></span>`).join("");
+  $("srows").querySelector("tbody").innerHTML=it.map(i=>{const ref=i.ref&&!i.ref.startsWith("SIM")?`<a href="https://solscan.io/tx/${esc(i.ref)}" target="_blank" rel="noopener">${esc(short(i.ref))}</a>`:esc(i.ref);
+    return `<tr><td>${i.n}</td><td class="a" title="${esc(i.wallet)}">${esc(short(i.wallet))}</td><td>${fmt(i.amount)}</td><td><span class="tag t-${i.status}">${i.status}</span>${i.error?" "+esc(i.error):""}</td><td class="a">${ref}</td></tr>`}).join("");
+  batch.done=it.every(i=>i.status=="sent"||i.status=="failed");
+  $("retry").disabled=!(batch.done&&fail);$("dl").disabled=$("pr").disabled=!batch.done;}
+
+async function run(items){
+  for(const it of items){it.status="sending";paint();
+    try{const r=await sendPayout({wallet:it.wallet,amount:it.amount,memo:it.memo,idempotencyKey:batch.id+"-"+it.n,mode:batch.mode,batchName:batch.name});
+      if(r.ok){it.status="sent";it.ref=r.ref;it.error=""}else{it.status="failed";it.error=r.error||"unknown error"}}
+    catch(e){it.status="failed";it.error=e.message}
+    paint();if(batch.mode=="discreet"&&it!==items[items.length-1])await new Promise(r=>setTimeout(r,400+Math.random()*900))}
+  save();summary();}
+
+function save(){try{const h=JSON.parse(localStorage.getItem("bp-hist")||"[]").filter(b=>b.id!=batch.id),s=batch.items.filter(i=>i.status=="sent"),t=s.reduce((a,i)=>a+i.amount,0);
+  h.unshift({id:batch.id,d:new Date().toISOString().slice(0,10),name:batch.name,c:s.length,t,f:t*FEE});localStorage.setItem("bp-hist",JSON.stringify(h.slice(0,50)))}catch(e){}hist()}
+function hist(){let h=[];try{h=JSON.parse(localStorage.getItem("bp-hist")||"[]")}catch(e){}if(!h.length)return;
+  $("histSec").classList.remove("h");$("hist").querySelector("tbody").innerHTML=h.map(b=>`<tr><td>${b.d}</td><td>${esc(b.name)}</td><td>${b.c}</td><td>${fmt(b.t)}</td><td>${fmt(b.f)}</td></tr>`).join("")}
+
+function dl(name,txt){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv"}));a.download=name;a.click()}
+function receipt(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"',L=[["batch","purpose","row","wallet","amount_usdc","memo","status","reference","integration_id"].join(",")];
+  batch.items.forEach(i=>L.push([q(batch.id),q(batch.name),i.n,i.wallet,i.amount,q(i.memo),i.status,q(i.ref||i.error||""),q(INTEGRATION_ID)].join(",")));
+  const s=batch.items.filter(i=>i.status=="sent").reduce((a,i)=>a+i.amount,0);L.push("",`"Total sent (USDC)",${s}`,`"Fee at 0.5%",${s*FEE}`);dl("receipt-"+batch.id+".csv",L.join("\n"))}
+
+function load(t){$("csv").value=t;validate()}
+$("check").onclick=validate;
+$("sample").onclick=()=>{$("bname").value=$("bname").value||"Sample payroll run";load(SAMPLE)};
+$("tpl").onclick=()=>dl("batchpay-template.csv","wallet,amount,memo\n");
+$("pick").onclick=()=>$("file").click();
+$("file").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(load)};
+const d=$("drop");["dragenter","dragover"].forEach(v=>d.addEventListener(v,e=>{e.preventDefault();d.classList.add("on")}));
+["dragleave","drop"].forEach(v=>d.addEventListener(v,e=>{e.preventDefault();d.classList.remove("on")}));
+d.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f)f.text().then(load)});
+$("rmbad").onclick=()=>{$("csv").value="wallet,amount,memo\n"+good().map(r=>[r.wallet,r.amount,r.memo].join(",")).join("\n");validate()};
+$("bname").oninput=summary;
+$("mode").onchange=()=>{$("mh").textContent=$("mode").value=="discreet"?"Payments go out with random gaps between them. This reduces simple linkage; it does not make transfers anonymous.":"All recipients are paid in one pass.";summary()};
+$("send").onclick=()=>{const g=good(),amt=g.reduce((s,r)=>s+r.amount,0);
+  $("dtxt").innerHTML=`<b>${fmt(amt)} USDC</b> to <b>${g.length}</b> wallets, plus a <b>${fmt(amt*FEE)} USDC</b> fee, for "${esc($("bname").value.trim())}".`;$("ck").checked=false;$("yes").disabled=true;$("dlg").showModal()};
+$("ck").onchange=()=>$("yes").disabled=!$("ck").checked;
+$("no").onclick=()=>$("dlg").close();
+$("yes").onclick=()=>{$("dlg").close();batch={id:"B"+Date.now().toString(36),name:$("bname").value.trim(),mode:$("mode").value,done:false,
+  items:good().map(r=>({n:r.n,wallet:r.wallet,amount:r.amount,memo:r.memo,status:"pending",ref:"",error:""}))};
+  summary();paint();$("status").scrollIntoView({behavior:"smooth"});run(batch.items)};
+$("retry").onclick=()=>{const f=batch.items.filter(i=>i.status=="failed");f.forEach(i=>i.status="pending");batch.done=false;$("retry").disabled=true;run(f)};
+$("dl").onclick=receipt;$("pr").onclick=()=>window.print();
+const root=document.documentElement;root.dataset.theme=matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";
+$("theme").onclick=()=>root.dataset.theme=root.dataset.theme=="dark"?"light":"dark";
+if(LIVE)$("demo").classList.add("h");
+hist();summary();
+</script>
+</body>
+</html>
