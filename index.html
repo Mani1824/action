@@ -87,11 +87,16 @@ dialog h3{margin:0 0 8px;font-size:20px}
     </div>
   </section>
 
-  <section class="p"><h2><b>2</b>Recipients</h2>
-    <div class="drop" id="drop">Drop a CSV here, or <button class="lnk" id="pick">choose a file</button><input type="file" id="file" accept=".csv,text/csv" class="h"></div>
-    <label for="csv">Or paste rows: wallet, amount in USDC, memo</label>
+  <section class="p"><h2><b>2</b>Upload a CSV file</h2>
+    <div class="drop" id="drop">Drop your CSV here, or <button class="lnk" id="pick">choose a file</button><input type="file" id="file" accept=".csv,text/csv" class="h"></div>
+    <div class="hint" id="fname">Columns: wallet, amount in USDC, memo. The header row is optional.</div>
+    <div class="acts"><button class="lnk" id="tpl">Download CSV template</button></div>
+  </section>
+
+  <section class="p"><h2><b>2b</b>Or paste rows</h2>
+    <label for="csv">One recipient per line: wallet, amount in USDC, memo</label>
     <textarea id="csv" class="mono" spellcheck="false" placeholder="wallet,amount,memo"></textarea>
-    <div class="acts"><button class="pri" id="check">Check recipients</button><button class="lnk" id="sample">Load sample data</button><button class="lnk" id="tpl">Download template</button></div>
+    <div class="acts"><button class="pri" id="check">Check recipients</button><button class="lnk" id="sample">Load sample data</button></div>
   </section>
 
   <section class="p h" id="review"><h2><b>3</b>Review</h2>
@@ -219,10 +224,11 @@ $("check").onclick=validate;
 $("sample").onclick=()=>{$("bname").value=$("bname").value||"Sample payroll run";load(SAMPLE)};
 $("tpl").onclick=()=>dl("batchpay-template.csv","wallet,amount,memo\n");
 $("pick").onclick=()=>$("file").click();
-$("file").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(load)};
+const fromFile=f=>{if(f)f.text().then(t=>{$("fname").textContent="Loaded "+f.name;load(t)})};
+$("file").onchange=e=>fromFile(e.target.files[0]);
 const d=$("drop");["dragenter","dragover"].forEach(v=>d.addEventListener(v,e=>{e.preventDefault();d.classList.add("on")}));
 ["dragleave","drop"].forEach(v=>d.addEventListener(v,e=>{e.preventDefault();d.classList.remove("on")}));
-d.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f)f.text().then(load)});
+d.addEventListener("drop",e=>fromFile(e.dataTransfer.files[0]));
 $("rmbad").onclick=()=>{$("csv").value="wallet,amount,memo\n"+good().map(r=>[r.wallet,r.amount,r.memo].join(",")).join("\n");validate()};
 $("bname").oninput=summary;
 $("mode").onchange=()=>{$("mh").textContent=$("mode").value=="discreet"?"Payments go out with random gaps between them. This reduces simple linkage; it does not make transfers anonymous.":"All recipients are paid in one pass.";summary()};
